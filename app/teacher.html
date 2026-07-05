@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>暑假综合训练 - 教师端</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell wide">
+    <header class="topbar">
+      <div>
+        <h1>教师数据看板</h1>
+        <p>班级试卷分析</p>
+      </div>
+      <a class="link-btn" href="student.html">学生端</a>
+    </header>
+
+    <section class="panel controls">
+      <label>教师密码<input id="teacher-password" type="password" placeholder="请输入教师密码"></label>
+      <label>班级<select id="class-id"></select></label>
+      <label>练习<select id="exam-select"></select></label>
+      <button id="refresh-btn" class="primary">查看班级分析</button>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <h2>班级总览</h2>
+        <div id="class-meta">请选择班级和练习</div>
+      </div>
+      <div id="overview-cards" class="metric-grid"></div>
+    </section>
+
+    <section class="grid-two">
+      <div class="panel">
+        <h2>薄弱知识点</h2>
+        <table><thead><tr><th>知识点</th><th>得分率</th><th>表现</th></tr></thead><tbody id="knowledge-body"></tbody></table>
+      </div>
+      <div class="panel">
+        <h2>核心素养</h2>
+        <table><thead><tr><th>维度</th><th>得分率</th><th>表现</th></tr></thead><tbody id="competency-body"></tbody></table>
+      </div>
+    </section>
+
+    <section class="grid-two">
+      <div class="panel">
+        <h2>易错题 Top 10</h2>
+        <table><thead><tr><th>题号</th><th>知识点</th><th>平均分</th><th>得分率</th></tr></thead><tbody id="items-body"></tbody></table>
+      </div>
+      <div class="panel">
+        <h2>学生列表</h2>
+        <table><thead><tr><th>学号</th><th>姓名</th><th>总分</th><th>得分率</th><th>提交时间</th></tr></thead><tbody id="students-body"></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    function emptyRow(cols, text) {
+      return `<tr><td colspan="${cols}" class="empty">${text}</td></tr>`;
+    }
+
+    function renderTeacher(data) {
+      const overview = data.overview;
+      document.getElementById("class-meta").textContent = `${data.class_id}班 · ${data.exam.name} · 已提交 ${overview.count} 人`;
+      renderMetricCards(document.getElementById("overview-cards"), [
+        { label: "提交人数", value: overview.count },
+        { label: "平均分", value: overview.average },
+        { label: "最高分", value: overview.highest },
+        { label: "最低分", value: overview.lowest },
+        { label: "及格率", value: `${overview.pass_rate}%` },
+        { label: "优秀率", value: `${overview.excellent_rate}%` },
+      ]);
+
+      document.getElementById("knowledge-body").innerHTML = data.knowledge.length ? renderRows(data.knowledge.slice(0, 10), [
+        { value: "name" },
+        { value: (row) => `${row.rate}% ${renderBar(row.rate)}` },
+        { value: (row) => rateText(row.rate) },
+      ]) : emptyRow(3, "还没有学生提交");
+
+      document.getElementById("competency-body").innerHTML = data.competency.length ? renderRows(data.competency, [
+        { value: "name" },
+        { value: (row) => `${row.rate}% ${renderBar(row.rate)}` },
+        { value: (row) => rateText(row.rate) },
+      ]) : emptyRow(3, "还没有学生提交");
+
+      document.getElementById("items-body").innerHTML = data.items.length ? renderRows(data.items.slice(0, 10), [
+        { value: "id" },
+        { value: (row) => row.sub_knowledge || row.knowledge },
+        { value: (row) => `${row.average} / ${row.max_score}` },
+        { value: (row) => `${row.rate}% ${renderBar(row.rate)}` },
+      ]) : emptyRow(4, "还没有学生提交");
+
+      document.getElementById("students-body").innerHTML = data.students.length ? renderRows(data.students, [
+        { value: "student_id" },
+        { value: "name" },
+        { value: (row) => row.total_score.toFixed(1) },
+        { value: (row) => `${row.rate}%` },
+        { value: "submitted_at" },
+      ]) : emptyRow(5, "还没有学生提交");
+    }
+
+    async function refresh() {
+      const classId = document.getElementById("class-id").value;
+      const examId = document.getElementById("exam-select").value;
+      const password = document.getElementById("teacher-password").value;
+      setTeacherPassword(password);
+      const result = await api(`/api/teacher/overview?class_id=${classId}&exam_id=${examId}`, {
+        headers: { "X-Teacher-Password": password },
+      });
+      renderTeacher(result.data);
+    }
+
+    async function init() {
+      fillNumberSelect("class-id", 11);
+      document.getElementById("class-id").value = "01";
+      document.getElementById("teacher-password").value = getTeacherPassword();
+      await loadExams("exam-select");
+      document.getElementById("refresh-btn").addEventListener("click", () => refresh().catch((err) => alert(err.message)));
+      document.getElementById("exam-select").addEventListener("change", () => refresh().catch((err) => alert(err.message)));
+      await refresh();
+    }
+
+    init().catch((err) => alert(err.message));
+  </script>
+</body>
+</html>

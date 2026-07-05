@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: summer-homework-analysis
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app/server.py
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: summer-homework-db
+          property: connectionString
+      - key: TEACHER_PASSWORD
+        generateValue: true
+
+databases:
+  - name: summer-homework-db
+    plan: free

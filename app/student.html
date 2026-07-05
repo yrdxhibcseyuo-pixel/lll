@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>暑假综合训练 - 学生端</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <h1>暑假综合训练</h1>
+        <p>学生填写入口</p>
+      </div>
+      <a class="link-btn" href="teacher.html">教师端</a>
+    </header>
+
+    <section class="panel controls">
+      <label>练习<select id="exam-select"></select></label>
+      <label>班级<select id="class-id"></select></label>
+      <label>学号<select id="student-id"></select></label>
+      <label>姓名<input id="student-name" type="text" maxlength="20" placeholder="请输入姓名"></label>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <h2>逐题录入</h2>
+        <div id="student-total">满分 100 分</div>
+      </div>
+      <div id="question-list"></div>
+      <div class="actions">
+        <button id="submit-btn" class="primary">提交并生成个人分析</button>
+        <button id="reset-btn">清空本页分数</button>
+      </div>
+    </section>
+
+    <section id="report" class="panel hidden">
+      <div class="section-title">
+        <h2>个人分析报告</h2>
+        <div id="report-meta"></div>
+      </div>
+      <div id="summary-cards" class="metric-grid"></div>
+      <div class="grid-two">
+        <div>
+          <h3>薄弱知识点</h3>
+          <table><thead><tr><th>知识点</th><th>得分率</th><th>表现</th></tr></thead><tbody id="weak-knowledge"></tbody></table>
+        </div>
+        <div>
+          <h3>能力水平</h3>
+          <table><thead><tr><th>水平</th><th>得分率</th><th>表现</th></tr></thead><tbody id="level-analysis"></tbody></table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    function renderQuestions() {
+      document.getElementById("student-total").textContent = `满分 ${state.exam.total} 分，共 ${state.exam.items.length} 个计分项`;
+      const groups = groupBy(state.exam.items, "major");
+      document.getElementById("question-list").innerHTML = Object.keys(groups).sort((a, b) => Number(a) - Number(b)).map((major) => `
+        <details class="major" open>
+          <summary>第 ${major} 大题 <span>${groups[major].reduce((s, x) => s + x.max_score, 0)} 分</span></summary>
+          ${groups[major].map((item) => `
+            <div class="question-row">
+              <div class="qid">${item.id}</div>
+              <div class="qinfo">
+                <strong>${item.sub_knowledge || item.knowledge}</strong>
+                <span>${item.competency} · ${item.level}</span>
+              </div>
+              <div class="score-current" id="score-${item.id.replaceAll(".", "_")}">0.0 / ${item.max_score.toFixed(1)}</div>
+              <div class="score-buttons">${scoreButtons(item)}</div>
+            </div>
+          `).join("")}
+        </details>
+      `).join("");
+      document.querySelectorAll(".score-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const qid = btn.dataset.qid;
+          state.scores[qid] = Number(btn.dataset.value);
+          document.querySelectorAll(`.score-btn[data-qid="${qid}"]`).forEach((item) => item.classList.remove("active"));
+          btn.classList.add("active");
+          const question = state.exam.items.find((item) => item.id === qid);
+          document.getElementById(`score-${qid.replaceAll(".", "_")}`).textContent = `${state.scores[qid].toFixed(1)} / ${question.max_score.toFixed(1)}`;
+        });
+      });
+    }
+
+    function renderStudentReport(result) {
+      const summary = result.summary;
+      const student = {
+        classId: document.getElementById("class-id").value,
+        studentId: document.getElementById("student-id").value,
+        name: document.getElementById("student-name").value.trim(),
+      };
+      document.getElementById("report").classList.remove("hidden");
+      document.getElementById("report-meta").textContent = `${student.classId}班 ${student.studentId}号 ${student.name}`;
+      renderMetricCards(document.getElementById("summary-cards"), [
+        { label: "总分", value: `${summary.total_score} / ${summary.total_max}` },
+        { label: "得分率", value: `${summary.rate}%`, sub: rateText(summary.rate) },
+        { label: "练习", value: state.exam.name },
+        { label: "计分项", value: state.exam.items.length },
+      ]);
+      document.getElementById("weak-knowledge").innerHTML = renderRows(result.analysis.knowledge.slice(0, 8), [
+        { value: "name" },
+        { value: (row) => `${row.rate}% ${renderBar(row.rate)}` },
+        { value: (row) => rateText(row.rate) },
+      ]);
+      document.getElementById("level-analysis").innerHTML = renderRows(result.analysis.level, [
+        { value: "name" },
+        { value: (row) => `${row.rate}% ${renderBar(row.rate)}` },
+        { value: (row) => rateText(row.rate) },
+      ]);
+      document.getElementById("report").scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function init() {
+      fillNumberSelect("class-id", 11);
+      fillNumberSelect("student-id", 50);
+      await loadExams("exam-select");
+      renderQuestions();
+
+      document.getElementById("exam-select").addEventListener("change", async (event) => {
+        await loadExam(event.target.value);
+        document.getElementById("report").classList.add("hidden");
+        renderQuestions();
+      });
+      document.getElementById("reset-btn").addEventListener("click", () => {
+        state.exam.items.forEach((item) => { state.scores[item.id] = 0; });
+        renderQuestions();
+      });
+      document.getElementById("submit-btn").addEventListener("click", async () => {
+        const payload = {
+          class_id: document.getElementById("class-id").value,
+          student_id: document.getElementById("student-id").value,
+          name: document.getElementById("student-name").value.trim(),
+          exam_id: state.exam.id,
+          scores: state.scores,
+        };
+        const result = await api("/api/submissions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        renderStudentReport(result);
+      });
+    }
+
+    init().catch((err) => alert(err.message));
+  </script>
+</body>
+</html>
