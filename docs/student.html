@@ -131,6 +131,7 @@
         renderQuestions();
       });
       document.getElementById("submit-btn").addEventListener("click", async () => {
+        const submitBtn = document.getElementById("submit-btn");
         const payload = {
           class_id: document.getElementById("class-id").value,
           student_id: document.getElementById("student-id").value,
@@ -142,9 +143,18 @@
           alert("请填写班级、学号和姓名");
           return;
         }
-        const result = await submitStudentScores(payload);
-        renderStudentReport(result);
-        alert("提交成功");
+        try {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "正在提交...";
+          const result = await submitStudentScores(payload);
+          renderStudentReport(result);
+          alert("提交成功");
+        } catch (err) {
+          alert("提交失败：" + (err.message || "请稍后再试"));
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "提交并生成个人分析";
+        }
       });
     }
 

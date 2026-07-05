@@ -31,8 +31,11 @@ alter table submissions enable row level security;
 alter table scores enable row level security;
 
 drop policy if exists "students public upsert" on students;
+drop policy if exists "students public update" on students;
 drop policy if exists "submissions public upsert" on submissions;
+drop policy if exists "submissions public update" on submissions;
 drop policy if exists "scores public upsert" on scores;
+drop policy if exists "scores public update" on scores;
 drop policy if exists "students teacher read" on students;
 drop policy if exists "submissions teacher read" on submissions;
 drop policy if exists "scores teacher read" on scores;
