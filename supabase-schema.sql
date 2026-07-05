@@ -1,4 +1,4 @@
--- 使用前：把下面两处 teacher@example.com 改成你的教师邮箱。
+-- 教师端登录邮箱：yuntaoooli@163.com
 
 create table if not exists students (
   class_id text not null,
@@ -66,12 +66,12 @@ with check (true);
 
 create policy "students teacher read"
 on students for select to authenticated
-using ((auth.jwt() ->> 'email') = 'teacher@example.com');
+using ((auth.jwt() ->> 'email') = 'yuntaoooli@163.com');
 
 create policy "submissions teacher read"
 on submissions for select to authenticated
-using ((auth.jwt() ->> 'email') = 'teacher@example.com');
+using ((auth.jwt() ->> 'email') = 'yuntaoooli@163.com');
 
 create policy "scores teacher read"
 on scores for select to authenticated
-using ((auth.jwt() ->> 'email') = 'teacher@example.com');
+using ((auth.jwt() ->> 'email') = 'yuntaoooli@163.com');

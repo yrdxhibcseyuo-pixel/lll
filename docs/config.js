@@ -1,4 +1,4 @@
 window.APP_CONFIG = {
-  SUPABASE_URL: "https://你的项目编号.supabase.co",
-  SUPABASE_ANON_KEY: "你的 anon public key"
+  SUPABASE_URL: "https://achwtqdghotrqbcbaqjw.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_VMSAVpeV6-RzQmvbV6J9Qg_E3uEUisL"
 };
